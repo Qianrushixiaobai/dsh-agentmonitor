@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>AgentMonitor · 多智能体监控台</title>
+<style>
+html{background:#0d1117}
+:root{--bg:#0d1117;--panel:#161b22;--border:#30363d;--text:#e6edf3;--muted:#9aa5b1;--green:#3fb950;--red:#f85149;--yellow:#d29922;--orange:#f0883e;--blue:#58a6ff;--purple:#bc8cff;--focus:#58a6ff}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;font-size:13.5px;line-height:1.55;min-width:760px;background:linear-gradient(135deg,#0d1117 0%,#0f1520 100%)}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 16px;border-bottom:1px solid var(--border);position:sticky;top:0;background:rgba(13,17,23,.96);z-index:10;height:40px;box-shadow:0 1px 0 rgba(48,54,61,.9)}
+.brand{font-size:14px;font-weight:600;letter-spacing:.5px}
+.brand .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:7px;animation:pulse 2s infinite}
+@keyframes pulse{50%{opacity:.35}}
+.gen-time{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;font-size:11.5px}
+.gen-time b{color:var(--yellow)}
+.summary{display:flex;gap:14px;flex-wrap:wrap;padding:6px 16px;border-bottom:1px solid var(--border);color:var(--muted);min-height:31px;background:rgba(22,27,34,.58);font-size:11.5px}
+.summary b{color:var(--text)}
+.dashboard-wrap{height:calc(100dvh - 71px);min-height:560px;overflow:hidden}
+.dashboard-grid{display:grid;grid-template-columns:232px 8px minmax(430px,1fr) 8px 380px;gap:0;min-width:940px;height:100%;padding:0}
+.project-rail,.events-rail{height:100%;align-self:stretch;border:0;border-radius:0;background:rgba(17,24,33,.92);overflow:hidden}
+.project-rail{padding:12px 8px;border-right:1px solid rgba(48,54,61,.6);overflow-y:auto}
+.events-rail{padding:0;border-left:1px solid rgba(48,54,61,.6)}
+.rail-title{display:flex;justify-content:space-between;align-items:center;padding:1px 6px 3px;font-size:13px;font-weight:650}
+.rail-caption{padding:0 6px 9px;color:var(--muted);font-size:11px;border-bottom:1px solid rgba(48,54,61,.6);margin-bottom:6px}
+.project-rail nav{display:flex;flex-direction:column;gap:3px}
+.project-item{appearance:none;background:transparent;border:0;border-radius:6px;color:var(--text);cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 6px;padding:7px 7px;text-align:left;font:inherit;font-size:12px}
+.project-item:hover{background:rgba(88,166,255,.08)}
+.project-item.active{background:rgba(88,166,255,.14);outline:1px solid rgba(88,166,255,.3)}
+.project-name{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.project-count{color:var(--muted);font-size:11px}
+.project-state{grid-column:1/-1;color:var(--muted);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.project-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:5px;vertical-align:1px}
+.dot-running{background:var(--green)} .dot-hung{background:var(--yellow)} .dot-waiting{background:var(--orange)} .dot-failed{background:var(--red)} .dot-queued{background:var(--muted)}
+.is-hidden{display:none!important}
+.splitter{position:relative;z-index:3;cursor:col-resize;touch-action:none;background:transparent;outline:none}
+.splitter::before{content:"";position:absolute;top:0;bottom:0;left:3px;width:1px;background:rgba(48,54,61,.78)}
+.splitter:hover::before,.splitter:focus-visible::before{background:var(--focus);box-shadow:0 0 9px rgba(88,166,255,.7)}
+.splitter:hover{background:rgba(88,166,255,.08)}
+.core-area{min-width:0;padding:12px 14px 0;display:flex;flex-direction:column;overflow:hidden;height:100%}
+.cards{display:grid;gap:10px;grid-template-columns:repeat(4,1fr);align-items:stretch}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:9px;padding:11px 12px;display:flex;flex-direction:column;gap:5px;background:linear-gradient(145deg,#161b22,#121923);box-shadow:0 5px 16px rgba(0,0,0,.12)}
+.card .head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.agent-name{font-weight:600;font-size:14px}
+.status{font-weight:600;font-size:12px;padding:1.5px 9px;border-radius:999px;white-space:nowrap}
+.st-RUNNING{background:rgba(63,185,80,.14);color:var(--green)}
+.st-QUEUED{background:rgba(139,148,158,.14);color:var(--muted)}
+.st-WAITUSER{background:rgba(240,136,62,.14);color:var(--orange)}
+.st-HUNG{background:rgba(210,153,34,.16);color:var(--yellow)}
+.st-DONE{background:rgba(63,185,80,.10);color:var(--green);border:1px solid rgba(63,185,80,.4)}
+.st-FAILED{background:rgba(248,81,73,.14);color:var(--red)}
+.task{font-size:12.5px;min-height:32px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.activity{font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.events{display:flex;flex-direction:column;height:100%}
+.events h3{font-size:13px;display:flex;gap:10px;align-items:center;color:var(--muted);flex:none;padding:12px 9px 9px;border-bottom:1px solid rgba(48,54,61,.6)}
+.events h3 span{color:var(--text);font-weight:600}
+.ev-list{flex:1 1 auto;min-height:0;overflow-y:auto;padding:4px 9px 18px}
+.event{display:flex;gap:7px;padding:5px 6px;border-left:2px solid var(--border);margin-bottom:1px;font-size:12px;align-items:baseline;flex-wrap:wrap;row-gap:2px}
+.event .t{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;font-size:11px}
+.event .su{color:var(--text);flex:1;min-width:0;word-break:break-word}
+.event.is-anomaly{border-left-color:var(--red)}
+.empty{padding:36px;text-align:center;color:var(--muted)}
+@media(max-width:900px){
+  .dashboard-grid{grid-template-columns:1fr;min-width:0}
+  .splitter{display:none}
+  .project-rail,.events-rail{position:static;max-height:32vh;overflow-y:auto;border:0;border-bottom:1px solid var(--border)}
+  .core-area{height:auto}
+  .cards,.core-area>.cards{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:760px){.cards{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="dot"></span>AgentMonitor · 多智能体监控台</div>
+  <div class="gen-time"><span id="genTime">--:--:--</span></div>
+</header>
+<div id="summarySlot"></div>
+<div class="dashboard-wrap"><main class="dashboard-grid">
+  <aside class="project-rail" aria-label="项目"><div id="navSlot"></div></aside>
+  <div class="splitter" role="separator" aria-orientation="vertical"></div>
+  <section class="core-area"><div id="cardsSlot"></div></section>
+  <div class="splitter" role="separator" aria-orientation="vertical"></div>
+  <aside class="events-rail">
+    <div class="events"><h3><span>事件流</span></h3><div id="evSlot"></div></div>
+  </aside>
+</main></div>
+<script>
+/* ===== 自包含数据引擎：本地加载 dashboard-data.js，无任何外部依赖 ===== */
+function applyData(){
+  var d = window.AM_DATA; if(!d) return
+  document.getElementById('genTime').textContent = d.gen_time || '--:--:--'
+  var nav = document.getElementById('navSlot')
+  var cards = document.getElementById('cardsSlot')
+  var ev = document.getElementById('evSlot')
+  if(nav) nav.innerHTML = d.project_nav || ''
+  if(cards) cards.innerHTML = d.cards || ''
+  if(ev) ev.innerHTML = d.events || ''
+  /* 项目过滤交互 */
+  document.querySelectorAll('.project-item').forEach(function(item){
+    item.querySelectorAll('*').forEach(function(){})
+  })
+  /* 重新绑定项目点击 */
+  document.querySelectorAll('.project-item').forEach(function(item){
+    item.addEventListener('click', function(){
+      var p = item.getAttribute('data-project')
+      document.querySelectorAll('.project-item').forEach(function(x){ x.classList.toggle('active', x.getAttribute('data-project')===p) })
+      document.querySelectorAll('.card').forEach(function(c){
+        c.classList.toggle('is-hidden', p!=='all' && c.getAttribute('data-project')!==p)
+      })
+    })
+  })
+}
+function loadData(){
+  var s = document.createElement('script')
+  s.src = 'dashboard-data.js?t=' + Date.now()
+  s.onload = function(){ if(s.parentNode)s.parentNode.removeChild(s); applyData(); setTimeout(loadData, 3000) }
+  s.onerror = function(){ if(s.parentNode)s.parentNode.removeChild(s); setTimeout(loadData, 8000) }
+  document.head.appendChild(s)
+}
+loadData()
+</script>
+</body>
+</html>

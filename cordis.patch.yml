@@ -1,0 +1,9 @@
+# dsh-agentmonitor bundle patch: mounts the dual-face AgentMonitor plugin into
+# a dsh profile roster. The node half (exports ".") runs in the host process
+# (registers the /agentmonitor webserver routes that serve the embedded
+# dashboard), and the dsh.client declaration in package.json makes the browser
+# half (exports "./client") load in the web GUI (sidebar「监控台」entry +
+# center panel hosting the dashboard in an iframe).
+- insert:
+    - id: agentmonitor
+      name: 'dsh-agentmonitor'
